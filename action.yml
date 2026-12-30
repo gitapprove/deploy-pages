@@ -1,0 +1,67 @@
+# GitApprove/deploy-pages: publish a built directory to the repository's GitApprove Pages site, from
+# GitHub Actions or GitApprove Actions. Source: actions/deploy-pages in GitApprove's repository.
+#
+#   on:
+#     push: { branches: [main] }
+#     pull_request:
+#   jobs:
+#     pages:
+#       runs-on: ubuntu-latest
+#       steps:
+#         - uses: actions/checkout@v5
+#         - run: npm ci && npm run build
+#         - uses: GitApprove/deploy-pages@v1
+#           with:
+#             directory: dist
+#             repo: acme/docs
+#             api-key: ${{ secrets.GITAPPROVE_API_KEY }}
+#
+# The API key needs the `pages:write` scope. On a pull_request event the upload becomes that pull
+# request's preview (its own address, the `pages/preview` commit status); otherwise it becomes the
+# site's current deployment. Only files the site's store lacks are sent. Nothing is published until
+# every file arrived, and a deployment over a cap (100,000 files, 25 MiB a file, 2 GiB in all) fails
+# whole. Never run this in a pull_request_target workflow with code from a fork.
+name: GitApprove deploy Pages
+description: Upload a built directory to the repository's GitApprove Pages site (or to the pull request's preview).
+author: GitApprove
+branding:
+  icon: upload-cloud
+  color: green
+inputs:
+  directory:
+    description: The directory to publish (its contents become the site's root).
+    required: true
+  repo:
+    description: The GitApprove repository (owner/name, or its GitApprove id). Defaults to this repository.
+    required: false
+    default: ""
+  api-key:
+    description: A GitApprove API key with the pages:write scope.
+    required: true
+  pr-number:
+    description: Publish as this pull request's preview. Defaults to the pull request of a pull_request event; set "none" to publish to the site on a pull_request event.
+    required: false
+    default: ""
+  api-url:
+    description: The GitApprove URL.
+    required: false
+    default: https://gitapprove.com
+outputs:
+  url:
+    description: The address the deployment is served at.
+    value: ${{ steps.deploy.outputs.url }}
+  deployment-id:
+    description: The deployment's id.
+    value: ${{ steps.deploy.outputs.deployment-id }}
+runs:
+  using: composite
+  steps:
+    - id: deploy
+      shell: bash
+      run: node "$GITHUB_ACTION_PATH/deploy.mjs"
+      env:
+        INPUT_DIRECTORY: ${{ inputs.directory }}
+        INPUT_REPO: ${{ inputs.repo }}
+        INPUT_API_KEY: ${{ inputs.api-key }}
+        INPUT_PR_NUMBER: ${{ inputs.pr-number }}
+        INPUT_API_URL: ${{ inputs.api-url }}
